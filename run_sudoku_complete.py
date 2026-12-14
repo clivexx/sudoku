@@ -825,6 +825,9 @@ class SudokuPlayerWindow(QMainWindow):
         # Reset UI mode
         self.note_mode = False
 
+        # Sync Show Errors checkbox with game state (start_game_from_string resets it)
+        self.show_errors_cb.setChecked(False)
+
         # Exit elimination mode if active
         if self.elimination_mode:
             self.exit_elimination_mode()
