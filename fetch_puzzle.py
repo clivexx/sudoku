@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
     QLabel, QComboBox, QDialog, QToolBar,
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtCore import QUrl, Qt
+from PyQt6.QtCore import QUrl, Qt, QTimer
 from PyQt6.QtGui import QPainter, QColor, QFont, QPen
 
 from sudoku_library import CustomPuzzleLibrary
@@ -33,6 +33,8 @@ FAVORITES = [
 DIFFICULTY_OPTIONS = ["Easy", "Medium", "Hard", "Expert"]
 
 NYT_JS = "JSON.stringify(window.gameData || null)"
+
+PLAYER_STARTUP_MS = 3000  # give the player's window time to appear before the fetcher closes
 
 def detect_site(url: str) -> str | None:
     if "nytimes.com/puzzles/sudoku" in url:
@@ -274,6 +276,8 @@ class FetchPuzzleWindow(QMainWindow):
             self.statusBar().showMessage(f"Saved: {title}")
             if action == "save_and_play":
                 launch_player(title)
+                # The fetcher's job ends once the puzzle is handed over to the player
+                QTimer.singleShot(PLAYER_STARTUP_MS, self.close)
 
 
 if __name__ == "__main__":

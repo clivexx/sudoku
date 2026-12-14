@@ -679,10 +679,11 @@ class SudokuPlayerWindow(QMainWindow):
 
         right_panel.addStretch()
         
-        # Add all panels to top layout
-        top_layout.addLayout(left_panel, 1)
+        # Grid far left, number/note buttons beside it, info panel last
+        # (ported from the Fedora sway-shell port, 2026-11-11/11-30)
         top_layout.addWidget(self.grid, 3)
         top_layout.addLayout(right_panel, 1)
+        top_layout.addLayout(left_panel, 1)
         
         main_layout.addLayout(top_layout)
     
@@ -1012,12 +1013,15 @@ class SudokuPlayerWindow(QMainWindow):
         return self.game.can_place_number(row, col, num)
     
     def update_number_counters(self):
-        """Show remaining count on buttons"""
+        """Show remaining count on buttons as asterisks, up to 5 per row"""
         for i, btn in enumerate(self.number_buttons):
             num = i + 1
             count = self.game.count_remaining(num)
             if count > 0:
-                btn.setText(f"{num}\n({count})")
+                rows = ["*" * min(5, count)]
+                if count > 5:
+                    rows.append("*" * (count - 5))
+                btn.setText("\n".join([str(num)] + rows))
             else:
                 btn.setText(str(num))
     
