@@ -129,3 +129,73 @@ launch without crashing; user was mid-testing these when session ended.
 - Broader sweep for other UI-widget/game-state desyncs of the same shape (checkbox/flag
   reset via `start_game_from_string()` without a matching widget resync) — this is the
   second instance of a widget-vs-state mismatch found in this app's controls.
+
+---
+
+## 2026-12-14 - Windows changes committed on a branch; Fedora merge pending
+
+**Context:**
+- Sudoku was modified on Fedora, but nothing was pushed to GitHub and no BRIDGE stick was
+  attached, so the Fedora changes couldn't be seen from Windows.
+- Windows' own uncommitted work (07-17 Show Errors resync fix, 07-12/07-17 notes, six puzzles
+  solved) committed on branch `windows-changes` (`1b3687d`, `a6578ac`, `1fd410e`); `main`
+  left equal to `origin/main` (`a54a5ad`). Nothing pushed.
+
+**Next steps:**
+- ~~Push from Fedora; then here: `git switch main`, `git pull`, merge `windows-changes`
+  (conflicts likely in CLAUDE.md / SESSION_LOG.md, maybe `run_sudoku_complete.py`), push.~~
+  Superseded by the correction below - a Fedora push of this repo would bring nothing.
+
+---
+
+## 2026-12-14 - Correction: where the Fedora changes actually are
+
+**Context:**
+- The Fedora changes were never made in this repo. Fedora ported Sudoku as cycle
+  `05-sudoku-port` of its `sway-shell` project: code in GitHub `clivexx/sway-shell`
+  (`05-sudoku-port/`, fully pushed); its puzzle library (git-ignored there) copied to Drive
+  `Transfers\fedora-dev-data\desktop\sway-shell\05-sudoku-port\library\` on 2026-12-12.
+  Found via `Devices_msgs\projects\fedora-retirement` (activity-manager project session).
+- **Code changes on Fedora** (vs this repo):
+  - Remaining count on number buttons as asterisks, up to 5 per row (2026-11-30) - portable.
+  - Fetcher closes itself 3 s after handing the puzzle to the player (2026-09-30) - portable.
+  - Layout: grid far left, number/note buttons next, info panel last (2026-11-11/11-30) - made
+    for a damaged laptop-screen patch; optional now the T14 is docked (Clive to decide).
+  - Difficulty dialog opened after the main window is shown (2026-10-02) - Sway fix, harmless.
+  - Not to port: `Adwaita Sans` font, Wayland `setDesktopFileName` app_id lines.
+- **Library differences** (Fedora copy vs `windows-changes` HEAD):
+  - `puzzles_custom.json`: 52 NYT puzzles only on Fedora (2026-09-30 .. 12-10), 8 only here
+    (09-22 .. 10-11, 12-14); no puzzle differs where both have it - a straight union.
+  - Built-ins marked solved only on Fedora: 1 easy (`900100620...`, 2026-09-30), 2 expert
+    (`010320400...`, `000000000920403...`, both 2026-11-30). No overlap with the six in
+    `1fd410e` (Fedora already had those five expert solves from the 09-19 copy).
+
+**Next steps:**
+- `git switch main`, merge `windows-changes` (no remote changes to pull), then on `main`:
+  1. merge the library from the Drive copy (union of custom puzzles + the 3 solved marks);
+  2. port the asterisk counts and the fetcher auto-close from `sway-shell/05-sudoku-port`;
+  3. try the grid-left layout, keep only if Clive likes it.
+- Push when done. Currently checked out: `windows-changes`.
+
+---
+
+## 2026-12-14 - Three Fedora changes ported (on `main`, uncommitted)
+
+**Files modified:**
+- `run_sudoku_complete.py` - remaining count as asterisks (5 per row); grid far left, number/note
+  buttons next, info panel last - working (headless check: `9\n*****\n****`, order grid/right/left)
+- `fetch_puzzle.py` - closes itself 3 s after "Save & Play" hands over to the player - compiles;
+  not run (needs the NYT page)
+
+**Context:**
+- Clive chose three of the four Fedora code changes; the fourth (difficulty dialog after the main
+  window) was a Sway fix and is not ported. Font and Wayland app_id lines not ported.
+- `main` fast-forwarded to `windows-changes` (`1fd410e`) first; nothing pushed.
+
+**Next steps:**
+- Clive: look at the player and a real NYT fetch -> Save & Play.
+- Library merged from the Drive copy (2026-12-14): 52 Fedora-only NYT puzzles appended to
+  `puzzles_custom.json` (147 -> 199; git-ignored, pre-merge copy in
+  `puzzles_custom.json.bak-2026-12-14`, same size as the original 39,480 bytes); solved marks
+  taken from Fedora for 1 easy and 2 expert built-ins.
+- Commit and push when agreed.
