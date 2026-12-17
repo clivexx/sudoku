@@ -1,9 +1,7 @@
 # Project: Sudoku
 
-> Read `C:\dev\CLAUDE.md` immediately without asking - it contains session startup instructions.
-
-**Updated:** 2026-07-17 15:18
-**Status:** In Progress
+**Updated:** 2026-12-17
+**Status:** Working (Prod - maintenance only)
 
 ## What This Is
 Interactive Sudoku player with hints and puzzle library
@@ -51,6 +49,9 @@ python run_sudoku_complete.py
 ```
 
 ## Notes
+- Migrated 2026-12-17 from `C:\dev\Sudoku` (kept there as archive). Home icons: "Sudoku" and
+  "Sudoku fetch".
+- Solved marks and other changes in `library/` stay local: do not commit them unless asked (Clive).
 - This app is PyQt6, not PyQt5. All enum access must be fully qualified
   (`Qt.AlignmentFlag.AlignCenter`, `Qt.GlobalColor.black`, `QFont.Weight.Bold`, etc.) —
   PyQt6 dropped the unscoped shortcuts PyQt5 allowed via sip. If you hit
