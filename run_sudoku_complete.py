@@ -948,6 +948,9 @@ class SudokuPlayerWindow(QMainWindow):
     
     def handle_number_click(self, row, col):
         """Handle clicking a cell in number mode"""
+        notes_were_on = self.grid.cells[row][col].notes_enabled
+        ruled_out_before = self.get_ruled_out()
+
         # Let game handle the logic
         if self.game.handle_cell_click(row, col):
             # Exit elimination mode when a number is placed
@@ -960,6 +963,16 @@ class SudokuPlayerWindow(QMainWindow):
 
             # Recalculate notes if enabled
             self.recalculate_affected_notes()
+
+            # Remember what this move removed from the notes, for undo
+            ruled_out_after = self.get_ruled_out()
+            move = self.game.history[-1]
+            move['notes_were_on'] = notes_were_on
+            move['dropped_ruled_out'] = {
+                pos: nums - ruled_out_after.get(pos, set())
+                for pos, nums in ruled_out_before.items()
+                if nums - ruled_out_after.get(pos, set())
+            }
 
             # Update bold display for the number that was just placed/cleared
             self.update_bold_numbers()
@@ -979,6 +992,19 @@ class SudokuPlayerWindow(QMainWindow):
             if self.game.show_errors:
                 self.update_error_display()
     
+    def get_ruled_out(self):
+        """Yellow squares on the grid: {(row, col): set of numbers}"""
+        return {(cell.row, cell.col): cell.ruled_out.copy()
+                for cells in self.grid.cells for cell in cells if cell.ruled_out}
+    
+    def restore_move_notes(self, move):
+        """Put back the notes a move removed; later note edits are left alone"""
+        cell = self.grid.cells[move['row']][move['col']]
+        if move.get('notes_were_on') and cell.value == 0:
+            cell.notes_enabled = True
+        for (row, col), nums in move.get('dropped_ruled_out', {}).items():
+            self.grid.cells[row][col].restore_ruled_out(nums)
+    
     def handle_note_click(self, row, col):
         """
         Handle clicking a cell in note mode
@@ -995,18 +1021,25 @@ class SudokuPlayerWindow(QMainWindow):
         if self.game.selected_number is None or self.game.selected_number == 0:
             return
         
-        # Make sure notes are enabled and in manual mode
+        num = self.game.selected_number
+        
         if not cell.notes_enabled:
-            # State 3 → State 5: Go directly to manual mode with empty candidates
-            cell.notes_enabled = True
-            cell.notes_mode = 'manual'
-            cell.manual_candidates.clear()
-        elif cell.notes_mode == 'auto':
+            QMessageBox.warning(self, "Notes Off",
+                "Notes are not showing for this square. "
+                "Click its corner triangle to show them first.")
+            return
+        
+        if not cell.has_note(num):
+            QMessageBox.warning(self, "Not Possible",
+                f"{num} is not possible for this square.")
+            return
+        
+        if cell.notes_mode == 'auto':
             # State 4 → State 5: Copy current auto candidates to manual
             cell.set_manual_notes()
         
         # Toggle the specific candidate (in State 5)
-        cell.toggle_manual_candidate(self.game.selected_number)
+        cell.toggle_manual_candidate(num)
     
     def can_place_number(self, row, col, num):
         """Delegate to game - needed by cells for candidate calculation"""
@@ -1105,8 +1138,10 @@ class SudokuPlayerWindow(QMainWindow):
     
     def undo(self):
         """Undo last move"""
+        move = self.game.history[-1] if self.game.history else None
         if self.game.undo():
             self.refresh_grid()
+            self.restore_move_notes(move)
             self.recalculate_affected_notes()
             self.update_stats()
             self.update_progress()
@@ -1493,7 +1528,8 @@ Puzzle library and solving techniques</p>
                         'enabled': True,
                         'mode': cell.notes_mode,
                         'candidates': cell.candidates.copy(),
-                        'manual_candidates': cell.manual_candidates.copy()
+                        'manual_candidates': cell.manual_candidates.copy(),
+                        'ruled_out': cell.ruled_out.copy()
                     }
         
         name = self.game.save_bookmark()
@@ -1521,6 +1557,7 @@ Puzzle library and solving techniques</p>
                     cell.notes_enabled = False
                     cell.candidates.clear()
                     cell.manual_candidates.clear()
+                    cell.ruled_out.clear()
             
             # Restore saved notes
             for (row, col), state in notes_state.items():
@@ -1529,6 +1566,7 @@ Puzzle library and solving techniques</p>
                 cell.notes_mode = state.get('mode', 'auto')
                 cell.candidates = state['candidates'].copy()
                 cell.manual_candidates = state.get('manual_candidates', set()).copy()
+                cell.ruled_out = state.get('ruled_out', set()).copy()
             
             self.refresh_grid()
             self.update_stats()
@@ -1551,10 +1589,12 @@ Puzzle library and solving techniques</p>
                         cell.notes_mode = state.get('mode', 'auto')
                         cell.candidates = state['candidates'].copy()
                         cell.manual_candidates = state.get('manual_candidates', set()).copy()
+                        cell.ruled_out = state.get('ruled_out', set()).copy()
                     else:
                         cell.notes_enabled = False
                         cell.candidates.clear()
                         cell.manual_candidates.clear()
+                        cell.ruled_out.clear()
             
             self.refresh_grid()
             self.update_stats()

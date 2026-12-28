@@ -230,8 +230,9 @@ class SudokuGame:
         """Recalculate notes after a move"""
         for row in range(9):
             for col in range(9):
-                if grid_cells[row][col].notes_enabled and grid_cells[row][col].notes_mode == 'auto':
+                if grid_cells[row][col].notes_enabled:
                     grid_cells[row][col].calculate_candidates()
+                    grid_cells[row][col].update()
     
     # ============================================================
     # VALIDATION

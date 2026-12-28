@@ -38,8 +38,11 @@ class SudokuCell(QWidget):
        
     5. Green triangle, manual notes (value=0, notes_enabled=True, notes_mode='manual')
        - Number mode: click to enter number → State 2
-       - Note mode: edit candidates (stays in State 5)
+       - Note mode: edit candidates (stays in State 5); a removed possible
+         becomes a small yellow square, click again to bring it back
        - Click triangle → State 4 (revert to auto)
+       - When the board changes, only removals that still override the
+         calculated candidates are kept; none left → State 4
     """
     def __init__(self, row, col, game_parent, parent=None):
         super().__init__(parent)
@@ -52,6 +55,7 @@ class SudokuCell(QWidget):
         self.notes_mode = 'auto'  # 'auto' or 'manual'
         self.candidates = set()
         self.manual_candidates = set()
+        self.ruled_out = set()  # Possibles removed by the player (yellow squares)
         self.is_candidate = False
         self.is_singleton = False
         self.is_error = False  # Tracking flag (always accurate)
@@ -72,6 +76,7 @@ class SudokuCell(QWidget):
         self.notes_mode = 'auto'
         self.candidates.clear()
         self.manual_candidates.clear()
+        self.ruled_out.clear()
         self.is_candidate = False
         self.is_singleton = False
         self.is_error = False
@@ -89,6 +94,7 @@ class SudokuCell(QWidget):
             self.notes_enabled = False
             self.candidates.clear()
             self.manual_candidates.clear()
+            self.ruled_out.clear()
         self.update()
     
     def update_display(self, value):
@@ -101,6 +107,7 @@ class SudokuCell(QWidget):
             self.notes_enabled = False
             self.candidates.clear()
             self.manual_candidates.clear()
+            self.ruled_out.clear()
         
         self.update()
         
@@ -112,7 +119,7 @@ class SudokuCell(QWidget):
         State 5 (green manual) → State 4 (yellow auto - revert)
         """
         if self.value == 0 and not self.is_initial:
-            if self.notes_mode == 'manual':
+            if self.notes_enabled and self.notes_mode == 'manual':
                 # State 5 → State 4: Revert manual to auto
                 self.revert_to_auto_notes()
             elif self.notes_enabled:
@@ -124,6 +131,7 @@ class SudokuCell(QWidget):
                 # State 3 → State 4: Enable auto notes
                 self.notes_enabled = True
                 self.notes_mode = 'auto'
+                self.ruled_out.clear()
                 self.calculate_candidates()
                 self.update()
     
@@ -135,21 +143,50 @@ class SudokuCell(QWidget):
                 self.notes_enabled = True
             # Copy current candidates to manual
             self.manual_candidates = self.candidates.copy()
+            self.ruled_out.clear()
             self.update()
     
     def toggle_manual_candidate(self, num):
-        """Toggle a specific candidate in manual mode"""
+        """Toggle a candidate between shown and ruled out (yellow square)"""
         if self.notes_mode == 'manual':
             if num in self.manual_candidates:
                 self.manual_candidates.remove(num)
+                self.ruled_out.add(num)
             else:
+                self.ruled_out.discard(num)
                 self.manual_candidates.add(num)
+                self.drop_stale_edits()
             self.update()
+    
+    def drop_stale_edits(self):
+        """
+        Keep only the edits that still override the calculated candidates.
+        With none left the cell goes back to auto notes (State 5 → State 4).
+        """
+        self.ruled_out &= self.candidates
+        self.manual_candidates = self.candidates - self.ruled_out
+        if not self.ruled_out:
+            self.notes_mode = 'auto'
+    
+    def restore_ruled_out(self, nums):
+        """Put back yellow squares dropped by a move (recalculate afterwards)"""
+        if self.notes_enabled and self.value == 0:
+            self.ruled_out |= nums
+            self.notes_mode = 'manual'
+    
+    def has_note(self, num):
+        """True if num is shown in this cell's notes, as a digit or a yellow square"""
+        if not self.notes_enabled:
+            return False
+        if self.notes_mode == 'manual':
+            return num in self.manual_candidates or num in self.ruled_out
+        return num in self.candidates
     
     def revert_to_auto_notes(self):
         """Revert from manual to auto notes"""
         self.notes_mode = 'auto'
         self.manual_candidates.clear()
+        self.ruled_out.clear()
         if self.notes_enabled:
             self.calculate_candidates()
         self.update()
@@ -161,11 +198,14 @@ class SudokuCell(QWidget):
             for num in range(1, 10):
                 if self.game_parent.can_place_number(self.row, self.col, num):
                     self.candidates.add(num)
+            if self.notes_mode == 'manual':
+                self.drop_stale_edits()
         
     def clear_notes(self):
         self.notes_enabled = False
         self.candidates.clear()
         self.manual_candidates.clear()
+        self.ruled_out.clear()
         self.update()
         
     def set_highlight(self, candidate=False, singleton=False, bold=False):
@@ -244,7 +284,8 @@ class SudokuCell(QWidget):
         elif self.notes_enabled:
             # Use manual or auto candidates
             display_candidates = self.manual_candidates if self.notes_mode == 'manual' else self.candidates
-            if display_candidates:
+            ruled_out = self.ruled_out if self.notes_mode == 'manual' else set()
+            if display_candidates or ruled_out:
                 font = QFont('Arial', 9)
                 painter.setFont(font)
                 painter.setPen(QColor(0, 0, 0))
@@ -253,13 +294,19 @@ class SudokuCell(QWidget):
                 cell_height = rect.height() / 3
                 
                 for num in range(1, 10):
-                    if num in display_candidates:
+                    if num in display_candidates or num in ruled_out:
                         grid_row = (num - 1) // 3
                         grid_col = (num - 1) % 3
                         x = rect.left() + grid_col * cell_width
                         y = rect.top() + grid_row * cell_height
-                        painter.drawText(int(x), int(y), int(cell_width), int(cell_height),
-                                       Qt.AlignmentFlag.AlignCenter, str(num))
+                        if num in ruled_out:
+                            size = int(min(cell_width, cell_height) * 0.5)
+                            painter.fillRect(int(x + (cell_width - size) / 2),
+                                             int(y + (cell_height - size) / 2),
+                                             size, size, QColor(*Colors.NOTE_RULED_OUT))
+                        else:
+                            painter.drawText(int(x), int(y), int(cell_width), int(cell_height),
+                                             Qt.AlignmentFlag.AlignCenter, str(num))
         
     def mousePressEvent(self, event):
         """Handle mouse click on cell"""

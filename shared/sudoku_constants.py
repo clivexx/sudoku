@@ -45,6 +45,9 @@ class Colors:
     BG_AFFECTED = (255, 255, 150)       # Light yellow - cells with eliminations
     BG_EXCLUDED = (255, 220, 220)       # Light pink - cells excluded by pattern
     
+    # Notes
+    NOTE_RULED_OUT = (255, 215, 0)      # Strong yellow - possible removed by the player
+    
     # Other
     BORDER_HIGHLIGHT = (255, 20, 147)   # Deep pink
     SELECTED_BUTTON = (255, 107, 107)   # Red
